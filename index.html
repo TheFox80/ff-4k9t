@@ -84,6 +84,9 @@ main .pair input,.sheet .pair input,.fl input,.fl select{width:100%;margin-top:4
 .sz{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.sz button{padding:12px 4px}.sz .num{display:block;font-size:34px;margin:4px 0 0}.sz small{display:block}.sz .on{background:var(--chalk);color:#1b1c20}.sz .on small{color:#55534f}
 .w100{width:100%;margin-top:10px}.fsum{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:10px 0}main.food{padding-bottom:320px}
 nav button{padding:0}.top button{min-width:44px}
+.chips{display:flex;gap:6px;overflow-x:auto;margin:0 -16px 10px;padding:0 16px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}.chips button{flex:none;padding:0 14px;font-size:15px}.chips .on{background:var(--chalk);color:#1b1c20;font-weight:600}
+nav button{font-size:15px}nav .gear{flex:0 0 52px;display:grid;place-items:center;position:relative}nav .gear i{position:absolute;top:13px;right:9px;width:10px;height:10px;border-radius:50%;background:var(--red)}
+.ht{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;background:none;color:var(--dim);font-size:14px;padding:0}
 </style></head><body>
 <main id="app"></main><div id="dock"></div>
 <script>{
@@ -100,7 +103,7 @@ const KEY='trainingsapp1';let DB=null,full=false;
 const load=()=>{for(const k of[KEY,KEY+'_alt'])try{const d=JSON.parse(localStorage.getItem(k));if(d&&d.app==='trainings-app')return d}catch{}return null};
 const save=()=>{if(!DB)return;try{localStorage.setItem(KEY,JSON.stringify(DB));full=false}catch{full=true}};
 const valid=d=>d&&d.app==='trainings-app'&&Array.isArray(d.tpl)&&d.cat&&Array.isArray(d.hist);
-let U={fd:null,fm:'mi',ft:'l',fq:'',fs:null,fg:0,ff:0,fz3:1,fz:0,zq:'',zg:100,v:'home',g:0,sel:null,sh:null,q:'',hx:'Bankdrücken',wo:0,ed:0,msg:'',imp:null};
+let U={fd:null,fm:'mi',ft:'l',fc:'Häufig',fq:'',fs:null,fg:0,ff:0,fz3:1,fz:0,zq:'',zg:100,v:'home',g:0,sel:null,sh:null,q:'',hx:'Bankdrücken',wo:0,ed:0,msg:'',imp:null};
 
 /* Fachlogik */
 const M=[['Brust',12,20,1],['Bizeps',8,14,1],['Trizeps',8,14,1],['Seitliche Schulter',8,16,1],['Bauch',12,15,1],['Latissimus',8,16],['Trapez',4,12],['Obere Schulter',4,12],['Hintere Schulter',6,12],['Gesäß',4,12],['Beine',6,14],['Unterer Rücken',2,6]];
@@ -112,6 +115,8 @@ const entries=n=>DB.hist.flatMap(s=>s.s.filter(e=>e.n===n&&e.sets.length).map(e=
 const last=n=>entries(n).at(-1);
 const nw=(e,w,dir=1)=>{w=w||0;const l=e.kn.filter(v=>dir>0?v>w+1:v<w-1).sort((a,b)=>a-b),c=l.length?(dir>0?l[0]:l.at(-1)):null,def=Math.round((w+dir*e.step)*100)/100;
  return c!==null&&Math.abs(c-w)<=Math.max(e.step*1.5,Math.abs(w)*.1)?c:!w&&dir<0?w:def};
+const ART={lh:['mit Stange','Gesamtgewicht mit Stange'],kh:['pro Hantel','Gewicht einer Hantel'],ma:['am Gerät','Eingestelltes Gewicht am Gerät'],pl:['nur Scheiben','Aufgelegte Scheiben, ohne Schlitten'],ea:['pro Arm','Gewicht pro Arm'],un:['Unterstützung','So viel nimmt dir die Maschine ab'],ko:['Zusatzgewicht','Körpergewicht, 0 = ohne Zusatz']};
+const art=(n,w)=>{const c=DB.cat[n]||{},a=c.art||(c.bar?'lh':/einarm|single/i.test(n)?'ea':/unterstützt|assist/i.test(n)?'un':/^KH\b|Kurzhantel|Hammer|Goblet|Arnold|Schrägbank-Curl|Konzentration/i.test(n)?'kh':/Maschine|Kabel|Cable|Crunch/i.test(n)?'ma':/Beinpresse|Hack/i.test(n)?'pl':/Klimmz|Dips|Beinheben|Leg Raise|Plank|Liegestütz|Körpergewicht/i.test(n)?'ko':/Langhantel|\bLH\b|Kreuzheben|Hip Thrust|Skull|\bSZ\b|Bankdrücken/i.test(n)?'lh':'ma');return a==='ko'&&w<0?'un':a==='un'&&w>0?'ko':a};
 const plan=x=>{const e=E(x),l=last(e.n);
  if(!l)return{s:Array.from({length:x.k},()=>[null,e.lo]),m:'Noch kein Wert vorhanden. Starte leicht und trag dein Gewicht ein.',neu:1};
  const L=l.sets,s=Array.from({length:x.k},(_,i)=>L[Math.min(i,L.length-1)]),mx=Math.max(...L.map(a=>a[0])),z=L.map(a=>a[1]).join('/');
@@ -147,34 +152,36 @@ const chart=(P,u)=>{if(P.length<2)return'<p class="dim" style="margin-top:12px">
  return`<svg class="ch" viewBox="0 0 340 185" role="img" aria-label="Verlauf von ${f(v[0])} bis ${f(v.at(-1))} ${u}"><path d="M22 150H318" stroke="#3d4048"/><path d="M${P.map(p=>x(p).toFixed(1)+' '+y(p).toFixed(1)).join('L')}" fill="none" stroke="#e2383f" stroke-width="4" stroke-linejoin="round"/>${P.map((p,i)=>`<circle cx="${x(p)}" cy="${y(p)}" r="${P.length>20?3:5}" fill="${i===P.length-1?'#f3f0ea':'#e2383f'}"/>`).join('')}<text x="${P.length>1&&v[1]>v[0]?30:22}" y="${v[1]>v[0]?Math.min(146,y(P[0])+6)+0:y(P[0])-13}" fill="#b3b2b0" font-size="14">${f(v[0])}</text><text x="318" y="${y(P.at(-1))-13}" fill="#f3f0ea" font-size="16" font-weight="600" text-anchor="end">${f(v.at(-1))}</text><text x="22" y="174" fill="#b3b2b0" font-size="14">${dt(P[0][0])}</text><text x="318" y="174" fill="#b3b2b0" font-size="14" text-anchor="end">${dt(P.at(-1)[0])}</text></svg>`};
 
 /* Ansichten */
-const nav=()=>`<nav><div>${[['home','Training'],['food','Essen'],['hist','Verlauf'],['week','Woche'],['goal','Ziel']].map(([k,l])=>`<button id="n-${k}" data-a="view" data-k="${k}" class="${U.v===k?'on':''}">${l}</button>`).join('')}</div></nav>`;
+const GEAR='M10.0 4.9L10.3 1.9L13.7 1.9L14.0 4.9L15.6 5.6L17.9 3.7L20.3 6.1L18.4 8.4L19.1 10.0L22.1 10.3L22.1 13.7L19.1 14.0L18.4 15.6L20.3 17.9L17.9 20.3L15.6 18.4L14.0 19.1L13.7 22.1L10.3 22.1L10.0 19.1L8.4 18.4L6.1 20.3L3.7 17.9L5.6 15.6L4.9 14.0L1.9 13.7L1.9 10.3L4.9 10.0L5.6 8.4L3.7 6.1L6.1 3.7L8.4 5.6Z';
+const due=()=>{const bk=DB.bk?days(DB.bk,today()):null,nn=DB.hist.some(s=>!s.imp&&(!DB.bk||s.d>=DB.bk))||Object.keys(DB.food?.log||{}).some(d=>!DB.bk||d>DB.bk);return nn&&(bk===null||bk>=7)};
+const nav=()=>`<nav><div>${[['home','Training'],['food','Essen'],['hist','Verlauf'],['week','Woche'],['goal','Ziel']].map(([k,l])=>`<button id="n-${k}" data-a="view" data-k="${k}" class="${U.v===k?'on':''}">${l}</button>`).join('')}<button id="n-set" data-a="view" data-k="set" class="gear ${U.v==='set'||U.v==='edit'?'on':''}" aria-label="Einstellungen und Backup${due()?', Backup fällig':''}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="${GEAR}"/><circle cx="12" cy="12" r="3.2"/></svg>${due()?'<i></i>':''}</button></div></nav>`;
 const note=()=>`${full?'<p class="warn">Der Speicher ist voll oder gesperrt. Mach jetzt ein Backup.</p>':''}${U.msg?`<p class="ok-m" role="status">${h(U.msg)}</p>`:''}`;
 const V={
 first:()=>[`<section class="hero">${bar(80).svg}<h1>Fox Forge</h1><p class="dim" style="margin-top:6px">Lade einmal deine Startdaten. Danach liegt alles nur auf diesem iPhone.</p><label class="go file">Startdaten oder Backup laden<input type="file" id="imp" accept=".json,application/json"></label></section>${note()}<p class="dim">Tipp: Leg die App zuerst über „Teilen“ und „Zum Home-Bildschirm“ ab und lade die Daten dann dort.</p>`,''],
-home(){const r=DB.cur,k=r?r.p:nextT(),t=DB.tpl[k],l=lastT(k),bk=DB.bk?days(DB.bk,today()):null,nn=DB.hist.filter(s=>!s.imp&&(!DB.bk||s.d>=DB.bk)).length,al=(nn||Object.keys(DB.food?.log||{}).some(d=>!DB.bk||d>DB.bk))&&(bk===null||bk>=7);
+home(){const r=DB.cur,k=r?r.p:nextT(),t=DB.tpl[k],l=lastT(k),bk=DB.bk?days(DB.bk,today()):null,al=due();
  return[`${note()}<section class="hero">${bar(80).svg}<p class="dim">${blockTxt()}</p><h1>${h(t.n)}</h1><p class="dim">${r?'Läuft gerade':`Als Nächstes dran${l?', zuletzt '+ago(l):''}`}</p><button id="go" class="go" data-a="${r?'resume':'start'}" data-k="${k}">${r?'Weiter trainieren':'Training starten'}</button></section>
  <h2>Alle Vorlagen</h2>${DB.tpl.map((t,i)=>{const u=t.e.filter(x=>x.k&&plan(x).up).length,l=lastT(i);return`<button class="tp" id="t${i}" data-a="start" data-k="${i}"><span><b>${h(t.n)}</b><small>${t.e.filter(isX).length} Übungen, ${cnt(t)} Sätze${l?', zuletzt '+ago(l):''}</small></span><small>${u?u+' × steigern':'Gewichte halten'}</small></button>`}).join('')}
- <button class="tp" id="bkb" data-a="view" data-k="set"><span><b>Backup und Einstellungen</b><small class="${al?'al':''}">${bk===null?'Noch kein Backup gemacht':`Letztes Backup ${ago(DB.bk)}`}</small></span><small>Öffnen</small></button>`,nav()]},
+ ${al?`<button class="tp" id="bkb" data-a="view" data-k="set"><span><b>Backup fällig</b><small class="al">${bk===null?'Noch kein Backup gemacht':`Letztes Backup ${ago(DB.bk)}`}</small></span><small>Öffnen</small></button>`:''}`,nav()]},
 work(){const c=DB.cur,gs=groups(c.ex);U.g=Math.min(U.g,gs.length-1);const g=gs[U.g],a=cur(),lastG=U.g===gs.length-1;
  const main=`<div class="top"><button data-a="view" data-k="home" id="back">Übersicht</button><span class="dim">${h(DB.tpl[c.p].n)}</span><button data-a="sheet" data-k="add" id="plus">+ Übung</button></div>
  <div class="prog">${gs.map((q,i)=>`<i class="${i===U.g?'c':nextSet(q)?'':'d'}"></i>`).join('')}</div>${g.length>1?'<p class="dim" style="margin-bottom:8px">Supersatz: im Wechsel, Pause erst nach beiden</p>':''}`+
  g.map(i=>{const x=c.ex[i],L=c.log[i];if(x.t)return`<section class="ex"><h1>${h(x.n)}</h1><p class="num" style="font-size:56px">${h(x.t)}</p>${L[0].d?'<p>Erledigt</p>':''}</section>`;
  const e=E(x),p=x.pl||plan(x),cw=a&&a[0]===i?L[a[1]].w:L.at(-1).w,b=e.bar&&cw>=20&&bar(cw),H=g.length>1?2:1;let k=0;
- return`<section class="ex"><h${H}>${h(e.n)}</h${H}><p>${x.alt?`Heute statt ${h(x.alt)}. `:''}${x.xtra?'Zusatzübung. ':''}${p.m}</p>${b?b.svg+`<p class="dim">Je Seite ${b.a.map(f).join(' + ')||'nichts'} kg, Stange 20 kg</p>`:''}
+ return`<section class="ex"><h${H}>${h(e.n)}</h${H}><p>${x.alt?`Heute statt ${h(x.alt)}. `:''}${x.xtra?'Zusatzübung. ':''}${p.m}</p>${b?b.svg+`<p class="dim">Je Seite ${b.a.map(f).join(' + ')||'nichts'} kg, Stange 20 kg</p>`:''}<button class="ht" id="ht${i}" data-a="sheet" data-k="art:${i}"><span>${ART[art(e.n,cw)][1]}</span><u>ändern</u></button>
  ${L.map((s,j)=>`<button class="set ${s.d?'d':''} ${a&&a[0]===i&&a[1]===j?'a':''}" id="s${i}-${j}" data-a="sel" data-k="${i},${j}"><small>${s.h?'Aufwärm':'Satz '+ ++k}</small><span class="num">${s.w===null?'? kg':s.w?f(s.w)+' kg':'Körper'}</span><span class="num">${s.r} Wdh.</span>${s.d?tick:''}</button>`).join('')}
  <p class="dim">${p.z?`Zuletzt ${p.z}, `:''}Bereich ${e.lo}–${e.hi}</p><div class="two"><button id="sw${i}" data-a="sheet" data-k="${i}">Übung tauschen</button><button id="as${i}" data-a="more" data-k="${i}">+ Satz</button></div></section>`}).join('');
  const x=a&&c.ex[a[0]],s=a&&c.log[a[0]][a[1]];
  const sp=(k,l,v)=>`<label>${l}<span class="st"><button data-a="adj" data-k="${k},-1" id="${k}m" aria-label="${l} weniger">−</button><input id="${k}v" data-c="${k}" type="text" inputmode="decimal" autocomplete="off" value="${v===null?'':f(v)}" placeholder="?"><button data-a="adj" data-k="${k},1" id="${k}p" aria-label="${l} mehr">+</button></span></label>`;
- return[main,`<div class="dock"><div>${c.rest?`<div class="rest"><span class="num" id="clock"></span><button data-a="rest" data-k="-15" id="r1">−15 s</button><button data-a="rest" data-k="15" id="r2">+15 s</button><button data-a="rest" data-k="x" id="r3">Weiter</button></div>`:''}${a?(x.t?'':`<small>${h(x.n)}</small><div class="pair">${sp('w','Gewicht in kg',s.w)}${sp('r','Wiederholungen',s.r)}</div>`)+`<button class="go" id="chk" data-a="check" data-k="${a}">${s.d?'Haken entfernen':x.t?'Erledigt':'Satz abhaken'}</button>`:`${lastG?'<button id="mz" data-a="sheet" data-k="mehr" style="width:100%;margin-bottom:8px">Mehr Zeit? Übungen vorschlagen</button>':''}<button class="go" id="nx" data-a="${lastG?'finish':'grp'}" data-k="1">${lastG?'Training abschließen':'Nächste: '+h(c.ex[gs[U.g+1][0]].n)}</button>`}
+ return[main,`<div class="dock"><div>${c.rest?`<div class="rest"><span class="num" id="clock"></span><button data-a="rest" data-k="-15" id="r1">−15 s</button><button data-a="rest" data-k="15" id="r2">+15 s</button><button data-a="rest" data-k="x" id="r3">Weiter</button></div>`:''}${a?(x.t?'':`<small>${h(x.n)}</small><div class="pair">${sp('w','kg '+ART[art(x.n,s.w)][0],s.w)}${sp('r','Wiederholungen',s.r)}</div>`)+`<button class="go" id="chk" data-a="check" data-k="${a}">${s.d?'Haken entfernen':x.t?'Erledigt':'Satz abhaken'}</button>`:`${lastG?'<button id="mz" data-a="sheet" data-k="mehr" style="width:100%;margin-bottom:8px">Mehr Zeit? Übungen vorschlagen</button>':''}<button class="go" id="nx" data-a="${lastG?'finish':'grp'}" data-k="1">${lastG?'Training abschließen':'Nächste: '+h(c.ex[gs[U.g+1][0]].n)}</button>`}
  <div class="pair" style="margin-bottom:0"><button data-a="grp" data-k="-1" id="gp" ${U.g?'':'disabled'}>Zurück</button><button data-a="${lastG?'finish':'grp'}" data-k="1" id="gn">${lastG?'Beenden':'Überspringen'}</button></div></div></div>`]},
 done(){const c=DB.cur,n=c.log.flat().filter(s=>s.d&&!s.h&&s.r!==undefined).length,xs=c.ex.filter(x=>x.xtra||x.alt);
  return[`<h1>${n} Sätze geschafft</h1><p class="dim" style="margin:6px 0 14px">So geht es nächstes Mal weiter</p>${c.ex.map((x,i)=>{if(x.t)return'';const e=E(x),L=c.log[i].filter(s=>!s.h&&!s.z),q=L.filter(s=>s.d);if(!q.length)return`<div class="res"><span>${h(x.n)}</span><b class="dim">ausgelassen</b></div>`;
- const mx=Math.max(...q.map(s=>s.w)),mix=q.some(s=>s.w!==mx),up=!e.keep&&q.length>=Math.min(x.k,3)&&q.every(s=>s.r>=e.hi);return`<div class="res"><span>${h(x.n)}<br><small>${q.map(s=>s.r).join('/')} ${mx?'mit bis zu '+kg(mx):'mit Körpergewicht'}</small></span><b>${up?(mix?'alle mit '+kg(mx):'steigern auf '+kg(nw(e,mx))):kg(mx)+' halten'}</b></div>`}).join('')}
+ const mx=Math.max(...q.map(s=>s.w)),mix=q.some(s=>s.w!==mx),up=!e.keep&&q.length>=Math.min(x.k,3)&&q.every(s=>s.r>=e.hi);return`<div class="res"><span>${h(x.n)}<br><small>${q.map(s=>s.r).join('/')} ${mx?'mit bis zu '+kg(mx)+' '+ART[art(x.n,mx)][0]:'mit Körpergewicht'}</small></span><b>${up?(mix?'alle mit '+kg(mx):'steigern auf '+kg(nw(e,mx))):kg(mx)+' halten'}</b></div>`}).join('')}
  ${xs.length?`<h2 style="margin:22px 0 4px">Dauerhaft übernehmen?</h2><p class="dim">Ohne Haken bleibt deine Vorlage, wie sie ist.</p>${c.ex.map((x,i)=>x.xtra||x.alt?`<label class="keep"><input type="checkbox" id="keep${i}"> ${h(x.n)}${x.alt?` statt ${h(x.alt)}`:''}</label>`:'').join('')}`:''}
  <button class="go" id="end" data-a="end" style="margin-top:20px" ${n?'':'disabled'}>Training speichern</button><div class="two"><button id="bk" data-a="resume">Zurück</button><button id="dis" data-a="sheet" data-k="verw">Verwerfen</button></div>`,'']},
 hist(){const has=Object.keys(DB.cat).filter(n=>last(n)).sort((a,b)=>a.localeCompare(b,'de'));if(!has.includes(U.hx))U.hx=has[0];if(!U.hx)return['<h1>Verlauf</h1><p>Nach deinem ersten Training siehst du hier deinen Fortschritt.</p>',nav()];
  const L=entries(U.hx),bw=L.every(a=>a.sets.every(b=>!b[0])),P=L.map(a=>[a.d,Math.max(...a.sets.map(b=>b[bw?1:0]))]),R=[...DB.hist].reverse().slice(0,12);
- return[`<h1>Verlauf</h1><select id="hx" data-c="hx" aria-label="Übung">${has.map(n=>`<option ${n===U.hx?'selected':''}>${h(n)}</option>`).join('')}</select><p class="num" style="font-size:52px">${f(P.at(-1)[1])}${bw?' Wdh.':' kg'}</p><p class="dim">${bw?'Bester Satz':'Höchstes Gewicht'}, zuletzt ${ago(P.at(-1)[0])}</p>${chart(P,bw?'Wiederholungen':'kg')}
+ return[`<h1>Verlauf</h1><select id="hx" data-c="hx" aria-label="Übung">${has.map(n=>`<option ${n===U.hx?'selected':''}>${h(n)}</option>`).join('')}</select><p class="num" style="font-size:52px">${f(P.at(-1)[1])}${bw?' Wdh.':' kg'}</p><p class="dim">${bw?'Bester Satz':'Höchstes Gewicht '+ART[art(U.hx,P.at(-1)[1])][0]}, zuletzt ${ago(P.at(-1)[0])}</p>${chart(P,bw?'Wiederholungen':'kg')}
  ${[...L].reverse().slice(0,6).map(a=>`<div class="res"><span>${dt(a.d)}</span><b>${a.sets.map(b=>bw?b[1]:f(b[0])+' × '+b[1]).join(', ')}</b></div>`).join('')}
  <h2 style="margin-top:28px">Letzte Trainings</h2>${R.map(s=>`<button class="tp" data-a="sheet" data-k="h:${h(s.id)}"><span><b>${h(s.t)}</b><small>${dt(s.d)}${s.dur?', '+s.dur+' min':''}</small></span><small>${s.s.reduce((q,e)=>q+e.sets.length+(e.z?.length||0),0)} Sätze</small></button>`).join('')}`,nav()]},
 week(){const m=plus(mon(today()),-7*U.wo),now=!U.wo,{o,d}=week(m,1),first=[...Object.keys(DB.old||{}),...DB.hist.map(s=>mon(s.d))].sort()[0]||m,k=nextT();
@@ -195,56 +202,223 @@ goal(){const B=DB.body,g=DB.goal,l=B.at(-1),lf=B.filter(b=>b.f).at(-1),t=today()
  <h2 style="margin-top:22px">Messung eintragen</h2><div class="pair"><label>Gewicht in kg<input id="bw" type="text" inputmode="decimal" autocomplete="off" placeholder="${l?f(l.w):''}"></label><label>Körperfett in %<input id="bf" type="text" inputmode="decimal" autocomplete="off" placeholder="freiwillig"></label></div><button class="go" id="bs" data-a="body">Speichern</button>
  <h2 style="margin-top:28px">Dein Weg</h2>${lf?[['Etappe 1',g.w1,(1-ln/g.w1)*100],[g.f1+' % Körperfett',z(g.f1),g.f1],[g.f0+' % Körperfett',z(g.f0),g.f0]].map(([n,w,p])=>`<div class="res"><span>${n}<br><small>${n.includes('%')?'Zielbereich':`rund ${f(Math.round(p))} % Körperfett`}</small></span><b>${f(Math.round(w))} kg<br><small>${l.w>w?'noch '+f(Math.round((l.w-w)*10)/10)+' kg':'geschafft'}</small></b></div>`).join('')+'<p class="dim" style="margin-top:8px">Gerechnet mit gleichbleibender fettfreier Masse. Werte der Waage sind Schätzungen.</p>':'<p>Trag einmal deinen Körperfettwert ein.</p>'}
  <h2 style="margin-top:28px">Kraft der Kernübungen</h2>${S.length?S.map(([n,p,d])=>`<div class="res"><span>${h(n)}<br><small>seit ${dt(d)}</small></span><b>${p>=0?'+':''}${f(Math.round(p*10)/10)} %</b></div>`).join('')+'<p class="dim" style="margin-top:8px">Geschätzte Maximalkraft aus deinem besten Satz, letzte sechs Wochen.</p>':'<p class="dim">Kommt, sobald du eine Übung zweimal trainiert hast.</p>'}`,nav()]},
-set(){const b=DB.block||{n:1,start:today()};return[`${note()}<div class="top"><h1>Einstellungen</h1><button id="sb" data-a="view" data-k="home">Zurück</button></div>
+set(){const b=DB.block||{n:1,start:today()};return[`${note()}<div class="top"><h1>Einstellungen</h1></div>
  <h2>Backup</h2><p class="dim" style="margin:4px 0 12px">${DB.bk?'Letztes Backup '+ago(DB.bk)+'.':'Noch kein Backup gemacht.'} Deine Daten liegen nur auf diesem Gerät. Wähl beim Teilen „In Dateien sichern“ und iCloud Drive.</p><button class="go" id="ex" data-a="backup">Backup speichern</button><label class="go file sec">Backup oder neuen Block laden<input type="file" id="imp" accept=".json,application/json"></label>
  <h2 style="margin-top:28px">Vorlagen bearbeiten</h2>${DB.tpl.map((t,i)=>`<button class="tp" data-a="edit" data-k="${i}"><span><b>${h(t.n)}</b><small>${cnt(t)} Sätze</small></span><small>Bearbeiten</small></button>`).join('')}
  <h2 style="margin-top:28px">Block</h2><div class="pair"><label>Nummer<input id="bn" data-c="bn" type="text" inputmode="numeric" value="${b.n}"></label><label>Start<input id="bd" data-c="bd" type="date" value="${b.start}"></label></div>`,nav()]},
 edit(){const t=DB.tpl[U.ed];return[`<div class="top"><h1>${h(t.n)}</h1><button id="eb" data-a="view" data-k="set">Fertig</button></div>${t.e.map((x,i)=>`<div class="ed"><p><b>${h(x.n)}</b><small> ${x.t?h(x.t):x.k+' Sätze'}${x.ss?', Supersatz '+x.ss:''}</small></p><div>${x.t?'':`<button id="em${i}" data-a="ek" data-k="${i},-1" aria-label="Satz weniger">−</button><button id="ep${i}" data-a="ek" data-k="${i},1" aria-label="Satz mehr">+</button>`}<button id="eu${i}" data-a="mv" data-k="${i},-1" aria-label="nach oben" ${i?'':'disabled'}>↑</button><button id="eo${i}" data-a="mv" data-k="${i},1" aria-label="nach unten" ${i<t.e.length-1?'':'disabled'}>↓</button><button id="er${i}" data-a="sheet" data-k="rm:${i}">Entfernen</button></div></div>`).join('')}<button class="go" id="ea" data-a="sheet" data-k="tadd" style="margin-top:16px">+ Übung zur Vorlage</button>`,nav()]}};
 
 /* Tagebuch: DB.food, je Tag Einträge {n,g,u,k,p}, k und p je 100 g/ml oder je Portion; ohne g sind es feste Werte */
-const FM=[['mi','Mittag'],['sn','Snacks'],['ab','Abend']],FN=Object.fromEntries(FM);
-const BASIS=[['Körniger Frischkäse light',68,12.5,200],['Forellenfilet',140,22,125],['Garnelen',72,15,100],['Räucherlachs',180,21,100],['Stremellachs',231,20,125],['Thunfisch im eigenen Saft',110,25,130],['Skyr natur',63,10,500],['Skyr-Drink Vanille',79,8,500],['Kefir',50,3.4,250,'ml'],['Whey',380,70,30],['High-Protein-Pudding',75,10,200],['Magerquark',67,12,250],['Haferflocken',370,13,40],['Beeren, TK',45,1,100],['Banane',93,1.1,120],['Apfel',54,.3,150],['Ei',155,13,60],['Vollkornbrot',215,7.5,50],['Hähnchenbrust, roh',110,23,200],['Rinderhack, 5 % Fett',136,21,125],['Kartoffeln',77,2,200],['Reis, trocken',350,7,60],['Nudeln, trocken',355,12.5,80],['Kidneybohnen, abgetropft',105,8,250],['Tomaten, gehackt',20,1.1,400],['Paprika',30,1,150],['Zwiebeln',40,1.1,100],['Brokkoli',34,2.8,200],['Öl',900,0,10]];
-const FAM=[['Nudeln mit Soße','Bolognese, Lasagne',[500,25],[750,38],[1000,50]],['Fleisch mit Beilage','Kartoffeln, Reis',[450,35],[650,50],[900,65]],['Fisch mit Beilage','Ofen, Pfanne',[400,30],[550,42],[750,55]],['Suppe oder Eintopf','Chili, Linsen',[300,18],[450,28],[650,40]],['Brot und Aufschnitt','Abendbrot',[350,18],[500,26],[700,36]]],SZ=['klein','mittel','groß'];
-const FD=()=>DB.food??={items:Object.fromEntries(BASIS.map(([n,k,p,st,u])=>[n,{k,p,st,u:u||'g',c:1,n:0}])),rec:{},log:{},goal:null,dr:null};
+const FM=[['fr','Frühstück'],['mi','Mittag'],['sn','Snacks'],['ab','Abend']],FN=Object.fromEntries(FM);
+const BDB={"Fisch & Fleisch":`Forellenfilet|140|22|0|5.5|125
+Garnelen|72|15|0.5|1|100
+Räucherlachs|180|21|0.5|10.5|100
+Stremellachs|231|20|1|16|125
+Thunfisch im eigenen Saft|110|25|0|1|130
+Lachsfilet, roh|200|20|0|13|150
+Seelachs, roh|78|18|0|0.8|200
+Kabeljau, roh|78|18|0|0.7|200
+Fischstäbchen|200|13|18|8.5|150
+Hähnchenbrust, roh|110|23|0|1.5|200
+Hähnchen-Filetstreifen, gegart|115|22|2|2|150
+Hähnchenschenkel, mit Haut|210|18|0|15|200
+Putenbrust, roh|107|24|0|1|200
+Rinderhack, 5 % Fett|136|21|0|5.5|125
+Hackfleisch, gemischt|235|18|0|18|125
+Rindersteak, roh|130|22|0|4.5|200
+Rindergulasch, roh|130|21|0|5|200
+Schweineschnitzel, roh|107|22|0|2|150
+Schnitzel, paniert|220|17|14|11|180
+Bratwurst|290|13|1|26|120
+Frikadelle|240|16|9|15.5|100
+Wiener Würstchen|280|13|1|25|100
+Tofu|130|14|2|7.5|150`,"Milch & Ei":`Körniger Frischkäse light|68|12.5|3|0.8|200
+Körniger Frischkäse|98|12.5|3|4|200
+Skyr natur|63|10|4|0.2|500
+Skyr-Drink Vanille|79|8|10|0.5|500
+Kefir|50|3.4|4|2|250|ml
+Magerquark|67|12|4|0.2|250
+Speisequark, 20 %|100|11|3.5|4.5|250
+Joghurt, 3,5 %|65|3.8|4.5|3.5|150
+Joghurt, 1,5 %|48|3.8|5|1.5|150
+Griechischer Joghurt, 10 %|125|4.5|4|10|150
+Fruchtjoghurt|95|3.5|14|2.8|150
+High-Protein-Pudding|75|10|6|1.2|200
+Milch, 1,5 %|47|3.4|4.9|1.5|200|ml
+Milch, 3,5 %|65|3.4|4.8|3.6|200|ml
+Hafermilch|45|0.8|7|1.4|200|ml
+Ei|155|13|1|11|60
+Eiklar|49|11|0.7|0.2|100
+Sahne|300|2.3|3.3|31|50
+Schmand|240|2.6|3.5|24|50`,"Aufschnitt & Käse":`Gouda|365|24|0|30|30
+Käse light, 30 % i. Tr.|265|29|0|16|30
+Mozzarella|245|18.5|1|18.5|125
+Mozzarella light|165|20|1|9|125
+Feta|265|16|1|22|50
+Harzer Käse|125|29|0.5|0.6|100
+Parmesan|400|35|0|29|20
+Frischkäse|250|6|4|23.5|30
+Frischkäse light|120|8|5|7.5|30
+Putenbrust-Aufschnitt|105|21|1.5|1.5|50
+Kochschinken|108|20|1|2.6|50
+Rohschinken|220|27|0.5|12|30
+Salami|370|21|1|31|30
+Geflügelsalami|230|21|1.5|15.5|30
+Leberwurst|310|15|2|27|30`,"Brot & Müsli":`Haferflocken|370|13|59|7|40
+Vollkornbrot|215|7.5|39|1.5|50
+Mischbrot|225|6.5|45|1.1|50
+Eiweißbrot|265|22|8|14|50
+Toastbrot|265|8|48|4|30
+Brötchen|275|9|54|1.5|60
+Vollkornbrötchen|245|9|43|2.5|65
+Laugenbrezel|290|8.5|55|3.5|85
+Croissant|410|7|43|23|60
+Müsli, ohne Zucker|365|11|59|7.5|60
+Knuspermüsli|450|9|62|18|60
+Cornflakes|378|7|84|0.9|40
+Proteinpulver-Müsli|380|22|40|12|60
+Knäckebrot|340|10|65|1.8|20
+Wrap|305|8|51|7|60`,"Obst":`Beeren, TK|45|1|7.5|0.4|100
+Banane|93|1.1|20|0.2|120
+Apfel|54|0.3|12|0.2|150
+Birne|55|0.5|12.5|0.3|150
+Orange|47|1|9|0.2|150
+Mandarine|50|0.7|11|0.3|70
+Trauben|70|0.7|15.5|0.3|150
+Heidelbeeren|45|0.7|8.5|0.5|125
+Erdbeeren|32|0.8|5.5|0.4|200
+Kiwi|60|1|11|0.6|75
+Ananas|55|0.5|12.5|0.2|150
+Mango|60|0.7|13|0.4|150
+Obstsalat|54|0.6|12|0.2|250`,"Gemüse":`Brokkoli|34|2.8|3|0.4|200
+Paprika|30|1|5.5|0.3|150
+Zwiebeln|40|1.1|7.5|0.1|100
+Tomaten|18|0.9|2.6|0.2|150
+Tomaten, gehackt|20|1.1|3.2|0.2|400
+Gurke|13|0.6|1.8|0.2|200
+Möhren|36|0.9|6.8|0.2|150
+Zucchini|19|1.6|2.2|0.3|200
+Champignons|20|2.7|0.6|0.3|150
+Spinat|21|2.5|1|0.4|200
+Blumenkohl|25|2.4|2.5|0.3|200
+Bohnen, grün|31|2.4|4|0.2|200
+Erbsen|80|6|10.5|0.5|150
+Mais, Dose|85|2.8|15|1.3|100
+Blattsalat|14|1.3|1.2|0.2|80
+Mischgemüse, TK|45|2.5|6.5|0.5|200
+Kidneybohnen, abgetropft|105|8|14|0.6|250
+Linsen, gekocht|115|9|17|0.5|200
+Kichererbsen, abgetropft|130|7.5|18|2.5|200
+Avocado|160|2|3|15|80`,"Beilagen":`Kartoffeln|77|2|16|0.1|200
+Reis, trocken|350|7|78|0.7|60
+Reis, gekocht|130|2.7|28|0.3|180
+Nudeln, trocken|355|12.5|71|1.5|80
+Nudeln, gekocht|150|5.5|29|0.8|200
+Vollkornnudeln, trocken|345|13.5|62|2.5|80
+Süßkartoffeln|86|1.6|18|0.1|200
+Pommes, Ofen|185|3|28|6.5|150
+Kartoffelpüree|95|2|14|3.3|200
+Gnocchi|165|4|35|0.5|200
+Couscous, trocken|355|12.5|71|1.5|60
+Kartoffelklöße|115|2|25|0.4|200
+Spätzle|170|6.5|31|2|200`,"Snacks & Süßes":`Proteinriegel|360|33|33|12|55
+Reiswaffeln|385|8|81|2.8|15
+Mandeln|600|24|6|53|25
+Walnüsse|690|16|7|65|25
+Nussmix|610|19|15|51|25
+Erdnüsse, geröstet|610|26|11|50|25
+Schokolade, Vollmilch|535|7.5|57|30.5|25
+Schokolade, 70 %|580|8.5|37|43|25
+Gummibärchen|345|6.5|78|0.2|50
+Kekse|480|6.5|66|20.5|30
+Kuchen|360|5|46|17|100
+Chips|535|6|51|33.5|30
+Eis|205|3.5|24|10.5|100
+Marmelade|250|0.4|60|0.1|20
+Honig|325|0.4|80|0|15
+Nuss-Nougat-Creme|540|6|57|31|20
+Erdnussmus|620|28|12|50|20`,"Öl & Soßen":`Öl|900|0|0|100|10
+Butter|740|0.7|0.6|82|10
+Margarine|630|0.2|0.4|70|10
+Mayonnaise|700|1|2.5|76|15
+Ketchup|105|1.2|24|0.2|20
+Senf|90|6|5|4.5|10
+Salatdressing|250|1|9|23|30
+Pesto|450|5|6|45|30
+Tomatensoße|50|1.5|7|1.5|150
+Bratensoße|40|1|5|1.8|100`,"Fertig & unterwegs":`Pizza, TK|235|10|28|9|350
+Pizza Salami, TK|250|10.5|27|11|350
+Döner im Brot|205|11|19|9|350
+Döner-Teller|165|13|8|9|450
+Cheeseburger|260|13.5|26|11.5|115
+Currywurst|230|8.5|10|17.5|200
+Sushi|160|6|27|3|400
+Belegtes Brötchen|255|11|29|10|130
+Wrap mit Hähnchen|200|11|21|8|200
+Lasagne|140|7.5|12|6.8|400
+Linsensuppe|70|4.5|8.5|1.8|400
+Kartoffelsalat|140|2|14|8.5|200`,"Getränke & Shakes":`Whey|380|70|8|7|30
+High-Protein-Drink|60|9|5|0.5|330|ml
+Cola|42|0|10.6|0|330|ml
+Apfelschorle|26|0.1|6.2|0|500|ml
+Orangensaft|43|0.7|9|0.2|200|ml
+Bier|42|0.5|3.2|0|500|ml
+Bier, alkoholfrei|25|0.4|5.3|0|500|ml
+Wein, trocken|75|0.1|1|0|200|ml
+Cappuccino|35|2.2|3.3|1.5|200|ml`};
+const BASIS=Object.entries(BDB).flatMap(([c,t])=>t.split('\n').map(l=>{const[n,k,p,kh,ft,st,u]=l.split('|');return{n,c,i:{k:+k,p:+p,kh:+kh,ft:+ft,st:+st,u:u||'g',c:1,n:0}}})),BN=Object.fromEntries(BASIS.map(b=>[b.n,b]));
+const ALT=["Körniger Frischkäse light", "Forellenfilet", "Garnelen", "Räucherlachs", "Stremellachs", "Thunfisch im eigenen Saft", "Skyr natur", "Skyr-Drink Vanille", "Kefir", "Whey", "High-Protein-Pudding", "Magerquark", "Haferflocken", "Beeren, TK", "Banane", "Apfel", "Ei", "Vollkornbrot", "Hähnchenbrust, roh", "Rinderhack, 5 % Fett", "Kartoffeln", "Reis, trocken", "Nudeln, trocken", "Kidneybohnen, abgetropft", "Tomaten, gehackt", "Paprika", "Zwiebeln", "Brokkoli", "Öl"];
+const FAM=[['Nudeln mit Soße','Bolognese, Lasagne',[500,25,60,17],[750,38,90,26],[1000,50,120,35]],['Fleisch mit Beilage','Kartoffeln, Reis',[450,35,35,19],[650,50,50,28],[900,65,72,39]],['Fisch mit Beilage','Ofen, Pfanne',[400,30,35,15],[550,42,48,21],[750,55,66,29]],['Suppe oder Eintopf','Chili, Linsen',[300,18,30,12],[450,28,43,18],[650,40,62,27]],['Brot und Aufschnitt','Abendbrot',[350,18,36,15],[500,26,51,21],[700,36,72,30]]],SZ=['klein','mittel','groß'];
+const FD=()=>{const F=DB.food??={items:{},rec:{},log:{},goal:null,dr:null,neu:1};if(F.v!==2){
+ BASIS.forEach(({n,i})=>{const o=F.items[n];if(o){o.kh??=i.kh;o.ft??=i.ft}else if(F.neu||!ALT.includes(n))F.items[n]={...i}});
+ const fill=e=>{if(e.kh!==undefined)return;const s=e.sz&&FAM.find(g=>g[0]===e.n)?.[2+SZ.indexOf(e.sz)],i=F.items[e.n]||BN[e.n]?.i;if(s){e.kh=s[2];e.ft=s[3]}else if(e.g!==undefined&&e.u!=='Port.'&&i?.kh!==undefined){e.kh=i.kh;e.ft=i.ft}};
+ const rec=Object.values(F.rec);[...rec,F.dr].forEach(o=>o?.z.forEach(fill));
+ Object.values(F.log).forEach(d=>Object.values(d.m).flat().forEach(e=>{fill(e);const o=e.u==='Port.'&&e.kh===undefined&&F.rec[e.n];if(o){const v=recV(o);if(!v[4]){e.kh=v[2];e.ft=v[3]}}}));
+ delete F.neu;F.v=2}return F};
 const fi=n=>Math.round(n).toLocaleString('de-DE'),own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
-const val=e=>e.g===undefined?[e.k,e.p]:e.u==='Port.'?[e.g*e.k,e.g*e.p]:[e.g*e.k/100,e.g*e.p/100];
-const tot=L=>L.reduce((a,e)=>{const v=val(e);return[a[0]+v[0],a[1]+v[1]]},[0,0]);
+const val=e=>{const q=e.g===undefined?1:e.u==='Port.'?e.g:e.g/100;return[q*e.k,q*e.p,q*(e.kh||0),q*(e.ft||0),e.kh===undefined||e.ft===undefined?1:0]};
+const tot=L=>L.reduce((a,e)=>val(e).map((x,i)=>a[i]+x),[0,0,0,0,0]),pk=i=>({k:i.k,p:i.p,...(i.kh===undefined?{}:{kh:i.kh}),...(i.ft===undefined?{}:{ft:i.ft})});
+const vm=v=>`${fi(v[2])} g Kohlenhydrate, ${fi(v[3])} g Fett${v[4]?' (unvollständig)':''}`;
 const vt=([k,p])=>`${fi(k)} kcal, ${fi(p)} g Protein`,mg=e=>e.g===undefined?(e.sz?e.sz+', ':'')+'geschätzt':`${f(e.g)} ${e.u==='Port.'?(e.g===1?'Portion':'Portionen'):e.u}`;
 const fday=()=>U.fd||today(),flog=d=>FD().log[d]?.m||{},fw=(d,m)=>{const x=FD().log[d]??={m:{}};return x.m[m]??=[]};
 const ftrain=d=>FD().log[d]?.t??((DB.cur?.d===d||DB.hist.some(s=>s.d===d))?1:0);
-const fdiff=d=>{const g=FD().goal,[k,p]=tot(Object.values(flog(d)).flat());return{k,p,gk:ftrain(d)?g.t:g.r,gp:g.p}};
+const gft=g=>g.f??Math.round(g.r*.3/45)*5;
+const fdiff=d=>{const g=FD().goal,[k,p,c,t,x]=tot(Object.values(flog(d)).flat()),gk=ftrain(d)?g.t:g.r,gf=gft(g);return{k,p,c,t,x,gk,gp:g.p,gf,gc:Math.max(0,(gk-4*g.p-9*gf)/4)}};
 const fst=(g,u,x)=>{const q=u==='Port.'?.5:(x>0?g:g-1)>=200?50:(x>0?g:g-1)>=50?25:5;return Math.max(q===.5?.5:1,Math.round((g+x*q)*10)/10)};
-const recV=o=>{const v=tot(o.z),n=o.por||1;return[v[0]/n,v[1]/n]};
-const fsrc=()=>U.ft==='r'?Object.fromEntries(Object.entries(FD().rec).map(([n,o])=>{const v=recV(o);return[n,{k:v[0],p:v[1],st:1,u:'Port.',n:o.n||0}]})):FD().items;
-const fent=(n,g)=>{const i=fsrc()[n];return{n,g,u:i.u,k:i.k,p:i.p}},famt=i=>i.l||i.st;
+const recV=o=>{const v=tot(o.z),n=o.por||1;return[v[0]/n,v[1]/n,v[2]/n,v[3]/n,v[4]]};
+const fsrc=()=>U.ft==='r'?Object.fromEntries(Object.entries(FD().rec).map(([n,o])=>{const v=recV(o);return[n,{k:v[0],p:v[1],...(v[4]?{}:{kh:v[2],ft:v[3]}),st:1,u:'Port.',n:o.n||0}]})):FD().items;
+const fent=(n,g)=>{const i=fsrc()[n];return{n,g,u:i.u,...pk(i)}},famt=i=>i.l||i.st;
 const fnames=(I,q)=>Object.keys(I).filter(n=>n.toLowerCase().includes((q||'').trim().toLowerCase())).sort((a,b)=>(I[b].n||0)-(I[a].n||0)||(FD().items[a]&&FD().items[b]?0:a.localeCompare(b,'de')));
-const flist=()=>{const I=fsrc(),L=fnames(I,U.fq);return L.map(n=>`<div class="fr ${U.fs===n?'a':''}"><button data-a="fsel" data-k="${h(n)}"><b>${h(n)}</b><small>${mg(fent(n,famt(I[n])))}, ${vt(val(fent(n,famt(I[n]))))}</small></button><button class="pl" data-a="fquick" data-k="${h(n)}" aria-label="${h(n)} eintragen">+</button></div>`).join('')||`<p style="padding:14px 0">${U.fq?'Nichts gefunden.':'Noch keine Rezepte. Leg dein erstes an.'}</p>`};
+const often=()=>{const c={},L=FD().log,a=plus(today(),-60);for(const d in L)if(d>=a)for(const m in L[d].m)for(const e of L[d].m[m])if(e.g!==undefined&&e.u!=='Port.'&&FD().items[e.n])c[e.n]=(c[e.n]||0)+(m===U.fm?100:1);const o=Object.keys(c).sort((x,y)=>c[y]-c[x]);return[...o,...ALT.filter(n=>FD().items[n]&&!o.includes(n))].slice(0,Math.max(12,Math.min(20,o.length)))};
+const cats=()=>['Häufig',...Object.keys(BDB),...(Object.keys(FD().items).some(n=>!BN[n])?['Eigene']:[])];
+const chips=()=>`<div class="chips" id="fch">${cats().map(c=>`<button data-a="fcat" data-k="${h(c)}" aria-pressed="${U.fc===c}" class="${U.fc===c?'on':''}">${h(c)}</button>`).join('')}</div>`;
+const flist=()=>{const I=fsrc(),L=U.ft==='r'||U.fq.trim()?fnames(I,U.fq):U.fc==='Häufig'?often():Object.keys(I).filter(n=>(BN[n]?.c||'Eigene')===U.fc).sort((a,b)=>(I[b].n||0)-(I[a].n||0)||a.localeCompare(b,'de'));return L.map(n=>`<div class="fr ${U.fs===n?'a':''}"><button data-a="fsel" data-k="${h(n)}"><b>${h(n)}</b><small>${mg(fent(n,famt(I[n])))}, ${vt(val(fent(n,famt(I[n]))))}</small></button><button class="pl" data-a="fquick" data-k="${h(n)}" aria-label="${h(n)} eintragen">+</button></div>`).join('')||`<p style="padding:14px 0">${U.fq?'Nichts gefunden.':'Noch keine Rezepte. Leg dein erstes an.'}</p>`};
 const zlist=()=>fnames(FD().items,U.zq).map(n=>`<button class="tp" data-a="zsel" data-k="${h(n)}"><span><b>${h(n)}</b><small>${fi(FD().items[n].k)} kcal je 100 ${FD().items[n].u}</small></span></button>`).join('')||'<p style="padding:14px 0">Nichts gefunden.</p>';
 const fstep=(id,l,v,a)=>`<label class="dim" style="display:block;text-align:center">${l}<span class="st"><button data-a="${a}" data-k="-1" id="${id}m" aria-label="Weniger">−</button><input id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${f(v)}"><button data-a="${a}" data-k="1" id="${id}p" aria-label="Mehr">+</button></span></label>`;
 const nums=(a,b,c)=>`<div class="pair">${a}${b}</div>${c||''}`,fin=(id,l,v)=>`<label>${l}<input id="${id}" type="text" inputmode="decimal" autocomplete="off" value="${v??''}"></label>`;
 Object.assign(V,{
-food(){const F=FD(),d=fday();if(!F.goal||U.fz){const g=F.goal||{};return[`${note()}<h1>Deine Tagesziele</h1><p class="dim" style="margin:6px 0 10px">Du kannst sie später jederzeit ändern.</p><label class="fl">Kalorien am Trainingstag<input id="gt" type="text" inputmode="numeric" autocomplete="off" value="${g.t||''}"></label><label class="fl">Kalorien am Ruhetag<input id="gr" type="text" inputmode="numeric" autocomplete="off" value="${g.r||''}"></label><label class="fl">Protein in g<input id="gp" type="text" inputmode="numeric" autocomplete="off" value="${g.p||''}"></label><button class="go" id="gs" data-a="fgoal" style="margin-top:18px">Ziele speichern</button>`,nav()]}
- const m=flog(d),t=ftrain(d),{k,p,gk,gp}=fdiff(d),b=(n,v,g,u,c)=>`<div class="bl"><b>${n}</b><small>${fi(v)} von ${fi(g)} ${u}</small></div><div class="tr" style="--c:${c}"><i style="width:${Math.min(100,v/g*100)}%"></i></div>`;
+food(){const F=FD(),d=fday();if(!F.goal||U.fz){const g=F.goal||{};return[`${note()}<h1>Deine Tagesziele</h1><p class="dim" style="margin:6px 0 10px">Du kannst sie später jederzeit ändern.</p><label class="fl">Kalorien am Trainingstag<input id="gt" type="text" inputmode="numeric" autocomplete="off" value="${g.t||''}"></label><label class="fl">Kalorien am Ruhetag<input id="gr" type="text" inputmode="numeric" autocomplete="off" value="${g.r||''}"></label><label class="fl">Protein in g<input id="gp" type="text" inputmode="numeric" autocomplete="off" value="${g.p||''}"></label><label class="fl">Fett in g<input id="gf" type="text" inputmode="numeric" autocomplete="off" placeholder="leer lassen für 30 % der Kalorien" value="${F.goal?gft(g):''}"></label><p class="dim" style="margin-top:10px">Die Kohlenhydrate ergeben sich aus den Kalorien, die übrig bleiben.</p><button class="go" id="gs" data-a="fgoal" style="margin-top:18px">Ziele speichern</button>`,nav()]}
+ const m=flog(d),t=ftrain(d),{k,p,c,t:fa,x,gk,gp,gf,gc}=fdiff(d),b=(n,v,g,u,c)=>`<div class="bl"><b>${n}</b><small>${fi(v)} von ${fi(g)} ${u}</small></div><div class="tr" style="--c:${c}"><i style="width:${g?Math.min(100,v/g*100):0}%"></i></div>`;
  return[`${note()}<div class="top"><h1>Essen</h1><span style="display:flex;align-items:center;gap:8px"><button id="fb" data-a="fd" data-k="-1" aria-label="Tag zurück">‹</button><span class="dim">${d===today()?'Heute':['Mo','Di','Mi','Do','Fr','Sa','So'][wd(d)]+', '+dt(d)}</span><button id="ff" data-a="fd" data-k="1" aria-label="Tag vor" ${d>=today()?'disabled':''}>›</button></span></div>
  <div class="seg"><button id="ty1" data-a="ftyp" data-k="1" aria-pressed="${!!t}" class="${t?'on':''}">Trainingstag</button><button id="ty0" data-a="ftyp" data-k="0" aria-pressed="${!t}" class="${t?'':'on'}">Ruhetag</button></div>
- <section class="sum"><div class="pair" style="margin:0"><p><span class="num">${fi(Math.abs(gk-k))}</span><small>${k<=gk?'kcal übrig':'kcal über dem Ziel'}</small></p><p><span class="num">${p>=gp?'Ziel':fi(gp-p)+' g'}</span><small>${p>=gp?'beim Protein erreicht':'Protein fehlen noch'}</small></p></div>${b('Kalorien',k,gk,'kcal','var(--chalk)')}${b('Protein',p,gp,'g','var(--red)')}</section>
+ <section class="sum"><div class="pair" style="margin:0"><p><span class="num">${fi(Math.abs(gk-k))}</span><small>${k<=gk?'kcal übrig':'kcal über dem Ziel'}</small></p><p><span class="num">${p>=gp?'Ziel':fi(gp-p)+' g'}</span><small>${p>=gp?'beim Protein erreicht':'Protein fehlen noch'}</small></p></div>${b('Kalorien',k,gk,'kcal','var(--chalk)')}${b('Protein',p,gp,'g','var(--red)')}${b('Kohlenhydrate',c,gc,'g','#a3adc2')}${b('Fett',fa,gf,'g','#e0a458')}${x?`<small style="display:block;margin-top:10px">Bei ${x===1?'einem Eintrag':x+' Einträgen'} fehlen Kohlenhydrate oder Fett.</small>`:''}</section>
  ${FM.map(([q,n])=>{const L=m[q]||[],v=tot(L);return`<div class="ml"><h2>${n}</h2><small>${L.length?`${fi(v[0])} kcal, ${fi(v[1])} g`:'noch nichts'}</small><button class="pl" id="fa-${q}" data-a="fopen" data-k="${q}" aria-label="${n}: eintragen">+</button></div>${L.map((e,i)=>{const w=val(e);return`<button class="fe" id="fe-${q}${i}" data-a="sheet" data-k="fe:${q}:${i}"><span>${h(e.n)}<small>${mg(e)}</small></span><span><b>${fi(w[0])} kcal</b><small>${fi(w[1])} g Protein</small></span></button>`}).join('')}`}).join('')}
  <button class="w100" id="gz" data-a="fzopen" style="margin-top:26px">Tagesziele ändern</button>`,nav()]},
 fadd(){const m=U.fm,L=flog(fday())[m]||[],v=tot(L),y=(flog(plus(fday(),-1))[m]||[]).length,I=fsrc(),i=U.fs&&own(I,U.fs)?I[U.fs]:null;let b='',dk='';
  if(U.ft==='f'){const g=FAM[U.ff],o=g[2+U.fz3],q=fdiff(fday());b=`<h2 style="margin-bottom:8px">Was gab es?</h2>${FAM.map((x,j)=>`<div class="fr ${j===U.ff?'a':''}"><button data-a="famg" data-k="${j}" id="fg${j}" aria-pressed="${j===U.ff}"><b>${x[0]}</b><small>${x[1]}</small></button></div>`).join('')}<h2 style="margin-top:20px">Wie groß war dein Teller?</h2><div class="sz">${SZ.map((n,j)=>`<button id="fz${j}" data-a="famz" data-k="${j}" aria-pressed="${j===U.fz3}" class="${j===U.fz3?'on':''}"><b>${n[0].toUpperCase()+n.slice(1)}</b><span class="num">${fi(g[2+j][0])}</span><small>kcal</small><small>${g[2+j][1]} g Protein</small></button>`).join('')}</div><p class="dim" style="margin-top:12px">Das sind Schätzwerte. In der Tagesansicht steht „geschätzt“ dabei.</p><button class="w100" id="fr" data-a="sheet" data-k="frei">Andere Werte eingeben</button>`;
   dk=`<p class="fsum"><span class="dim">Danach</span><b>${q.k+o[0]<=q.gk?`noch ${fi(q.gk-q.k-o[0])} kcal übrig`:`${fi(q.k+o[0]-q.gk)} kcal über dem Ziel`}</b></p><button class="go" id="fp" data-a="famput">${fi(o[0])} kcal eintragen</button>`}
- else{b=`${y?`<button class="w100" style="margin:0 0 10px" id="fc" data-a="fcopy">${FN[m]} vom ${fday()===today()?'gestrigen Tag':'Vortag'} kopieren</button>`:''}<input id="fq" type="search" autocomplete="off" aria-label="Suchen" placeholder="${U.ft==='r'?'Rezept suchen':'Lebensmittel suchen'}" value="${h(U.fq)}" style="width:100%;padding:0 14px;margin-bottom:10px;font-size:18px"><div id="fl">${flist()}</div><button class="w100" id="fn" data-a="${U.ft==='r'?'rnew':'sheet'}" data-k="it:">${U.ft==='r'?(FD().dr?'Angefangenes Rezept fortsetzen':'Neues Rezept'):'Neues Lebensmittel'}</button>`;
-  if(i)dk=`<p class="fsum" style="margin-top:0"><b>${h(U.fs)}</b><small id="fv">${vt(val(fent(U.fs,U.fg)))}</small></p>${fstep('fgv',i.u==='Port.'?'Portionen':'Menge in '+i.u,U.fg,'fadj')}<div class="two" style="margin-bottom:8px"><button id="fx" data-a="fsel" data-k="">Abbrechen</button><button id="fi" data-a="${U.ft==='r'?'redit':'sheet'}" data-k="${U.ft==='r'?'':'it:'}${h(U.fs)}">${U.ft==='r'?'Rezept ändern':i.c?'Werte prüfen':'Werte ändern'}</button></div><button class="go" id="fp" data-a="fput">Eintragen</button>`}
+ else{b=`${y?`<button class="w100" style="margin:0 0 10px" id="fc" data-a="fcopy">${FN[m]} vom ${fday()===today()?'gestrigen Tag':'Vortag'} kopieren</button>`:''}<input id="fq" type="search" autocomplete="off" aria-label="Suchen" placeholder="${U.ft==='r'?'Rezept suchen':'Lebensmittel suchen'}" value="${h(U.fq)}" style="width:100%;padding:0 14px;margin-bottom:10px;font-size:18px">${U.ft==='l'?chips():''}<div id="fl">${flist()}</div><button class="w100" id="fn" data-a="${U.ft==='r'?'rnew':'sheet'}" data-k="it:">${U.ft==='r'?(FD().dr?'Angefangenes Rezept fortsetzen':'Neues Rezept'):'Neues Lebensmittel'}</button>`;
+  if(i)dk=`<p class="fsum" style="margin-top:0"><b>${h(U.fs)}</b><small id="fv">${vt(val(fent(U.fs,U.fg)))}</small></p><small id="fv2" style="display:block;margin:-6px 0 8px">${vm(val(fent(U.fs,U.fg)))}</small>${fstep('fgv',i.u==='Port.'?'Portionen':'Menge in '+i.u,U.fg,'fadj')}<div class="two" style="margin-bottom:8px"><button id="fx" data-a="fsel" data-k="">Abbrechen</button><button id="fi" data-a="${U.ft==='r'?'redit':'sheet'}" data-k="${U.ft==='r'?'':'it:'}${h(U.fs)}">${U.ft==='r'?'Rezept ändern':i.c?'Werte prüfen':'Werte ändern'}</button></div><button class="go" id="fp" data-a="fput">Eintragen</button>`}
  return[`<div class="top"><div><h1>${FN[m]}</h1><small>${L.length?vt(v):'noch nichts eingetragen'}</small></div><button id="fk" data-a="view" data-k="food">Fertig</button></div>${note()}<div class="seg">${[['l','Lebensmittel'],['r','Rezepte'],['f','Familie']].map(([q,n])=>`<button id="ft${q}" data-a="ftab" data-k="${q}" aria-pressed="${U.ft===q}" class="${U.ft===q?'on':''}">${n}</button>`).join('')}</div>${b}`,dk?`<div class="dock"><div>${dk}</div></div>`:'']},
 rec(){const o=FD().dr,v=tot(o.z);return[`<div class="top"><h1>Rezept</h1><button id="rb" data-a="rback">Zurück</button></div>${note()}<label class="fl">Name<input id="rn" type="text" autocomplete="off" maxlength="40" value="${h(o.name)}"></label><h2 style="margin-top:20px">Zutaten</h2>${o.z.map((e,i)=>`<button class="fe" id="z${i}" data-a="sheet" data-k="zd:${i}"><span>${h(e.n)}<small>${mg(e)}</small></span><span><b>${fi(val(e)[0])} kcal</b><small>${fi(val(e)[1])} g Protein</small></span></button>`).join('')||'<p class="dim">Noch keine Zutaten.</p>'}<button class="w100" id="za" data-a="sheet" data-k="zut">+ Zutat hinzufügen</button><p class="fsum"><span class="dim">Ganzer Topf</span><b>${vt(v)}</b></p><button class="w100" id="rdel" data-a="rdel">${o.old?'Rezept löschen':'Entwurf verwerfen'}</button>`,
  `<div class="dock"><div>${fstep('rp','Portionen im Topf',o.por,'radj')}<p class="fsum"><span class="dim">Eine Portion</span><b id="rv">${vt(recV(o))}</b></p><button class="go" id="rs" data-a="rsave">Rezept speichern</button></div></div>`]}});
 const fsheet=k=>{
- if(k.startsWith('it:')){const n=k.slice(3),i=n&&FD().items[n]||{};return[n?'Werte ändern':'Neues Lebensmittel',`${i.c?'<p class="dim">Das ist ein Richtwert. Vergleich ihn mit der Packung, Spalte „pro 100 g“.</p>':''}<label class="fl">Name<input id="in" type="text" autocomplete="off" maxlength="40" value="${h(n)}"></label><label class="fl">Einheit<select id="iu"><option value="g">Gramm</option><option value="ml" ${i.u==='ml'?'selected':''}>Milliliter</option></select></label>${nums(fin('ik','kcal pro 100',i.k===undefined?'':f(i.k)),fin('ip','Protein pro 100',i.p===undefined?'':f(i.p)))}<label class="fl">Übliche Menge<input id="is" type="text" inputmode="decimal" autocomplete="off" value="${i.st?f(i.st):100}"></label><p id="ie" class="warn" hidden style="margin-top:12px"></p><button class="go" id="io" data-a="isave" data-k="${h(n)}" style="margin-top:16px">Speichern</button>${n?`<button class="w100" id="idl" data-a="idel" data-k="${h(n)}">Lebensmittel löschen</button>`:''}`]}
- if(k==='frei')return['Werte eingeben',`<label class="fl">Was war es?<input id="xn" type="text" autocomplete="off" maxlength="40" placeholder="z. B. Restaurant"></label>${nums(fin('xk','kcal'),fin('xp','Protein in g'))}<p id="ie" class="warn" hidden></p><button class="go" id="xo" data-a="xsave">Eintragen</button>`];
+ if(k.startsWith('it:')){const n=k.slice(3),i=n&&FD().items[n]||{};return[n?'Werte ändern':'Neues Lebensmittel',`${i.c?'<p class="dim">Das ist ein Richtwert. Vergleich ihn mit der Packung, Spalte „pro 100 g“.</p>':''}<label class="fl">Name<input id="in" type="text" autocomplete="off" maxlength="40" value="${h(n)}"></label><label class="fl">Einheit<select id="iu"><option value="g">Gramm</option><option value="ml" ${i.u==='ml'?'selected':''}>Milliliter</option></select></label>${nums(fin('ik','kcal pro 100',i.k===undefined?'':f(i.k)),fin('ip','Protein pro 100',i.p===undefined?'':f(i.p)))}${nums(fin('ic','Kohlenhydrate pro 100',i.kh===undefined?'':f(i.kh)),fin('if','Fett pro 100',i.ft===undefined?'':f(i.ft)))}<label class="fl">Übliche Menge<input id="is" type="text" inputmode="decimal" autocomplete="off" value="${i.st?f(i.st):100}"></label><p id="ie" class="warn" hidden style="margin-top:12px"></p><button class="go" id="io" data-a="isave" data-k="${h(n)}" style="margin-top:16px">Speichern</button>${n?`<button class="w100" id="idl" data-a="idel" data-k="${h(n)}">Lebensmittel löschen</button>`:''}`]}
+ if(k==='frei')return['Werte eingeben',`<label class="fl">Was war es?<input id="xn" type="text" autocomplete="off" maxlength="40" placeholder="z. B. Restaurant"></label>${nums(fin('xk','kcal'),fin('xp','Protein in g'))}${nums(fin('xc','Kohlenhydrate in g'),fin('xf','Fett in g'))}<p class="dim">Nur die Kalorien sind Pflicht.</p><p id="ie" class="warn" hidden></p><button class="go" id="xo" data-a="xsave">Eintragen</button>`];
  if(k==='zut')return['Zutat hinzufügen',`<input id="zq" type="search" autocomplete="off" aria-label="Zutat suchen" placeholder="Zutat suchen" value="${h(U.zq)}"><button class="w100" id="zn" data-a="sheet" data-k="it:">Neues Lebensmittel</button><div id="zl">${zlist()}</div>`];
- const E=k.startsWith('zm:')?{n:k.slice(3),g:U.zg,...(({u,k,p})=>({u,k,p}))(FD().items[k.slice(3)])}:k.startsWith('zd:')?FD().dr.z[+k.slice(3)]:(q=>flog(fday())[q[1]]?.[+q[2]])(k.split(':'));if(!E)return['',''];const nw=k.startsWith('zm:');
- return[E.n,`<p class="fsum"><span class="dim">${mg(E).includes('geschätzt')?'Geschätzt':'Ergibt'}</span><b id="ev">${vt(val(E))}</b></p>${E.g===undefined?'':fstep('eg',E.u==='Port.'?'Portionen':'Menge in '+E.u,E.g,'eadj')}${nw?`<button class="go" id="zo" data-a="zput" style="margin-top:14px">Hinzufügen</button>`:`<button class="go" id="eo" data-a="sheet" data-k="x" style="margin-top:14px">Fertig</button><button class="w100" id="ed" data-a="edel">Entfernen</button>`}`]};
-const sheetE=()=>{const k=U.sh;if(typeof k!=='string')return null;return k.startsWith('zm:')?{get g(){return U.zg},set g(v){U.zg=v},n:k.slice(3),u:FD().items[k.slice(3)].u,k:FD().items[k.slice(3)].k,p:FD().items[k.slice(3)].p}:k.startsWith('zd:')?FD().dr.z[+k.slice(3)]:k.startsWith('fe:')?(q=>flog(fday())[q[1]]?.[+q[2]])(k.split(':')):null};
+ const E=k.startsWith('zm:')?{n:k.slice(3),g:U.zg,u:FD().items[k.slice(3)].u,...pk(FD().items[k.slice(3)])}:k.startsWith('zd:')?FD().dr.z[+k.slice(3)]:(q=>flog(fday())[q[1]]?.[+q[2]])(k.split(':'));if(!E)return['',''];const nw=k.startsWith('zm:');
+ return[E.n,`<p class="fsum"><span class="dim">${mg(E).includes('geschätzt')?'Geschätzt':'Ergibt'}</span><b id="ev">${vt(val(E))}</b></p><small id="ev2" style="display:block;margin:-6px 0 8px">${vm(val(E))}</small>${E.g===undefined?'':fstep('eg',E.u==='Port.'?'Portionen':'Menge in '+E.u,E.g,'eadj')}${nw?`<button class="go" id="zo" data-a="zput" style="margin-top:14px">Hinzufügen</button>`:`<button class="go" id="eo" data-a="sheet" data-k="x" style="margin-top:14px">Fertig</button><button class="w100" id="ed" data-a="edel">Entfernen</button>`}`]};
+const sheetE=()=>{const k=U.sh;if(typeof k!=='string')return null;return k.startsWith('zm:')?{get g(){return U.zg},set g(v){U.zg=v},n:k.slice(3),u:FD().items[k.slice(3)].u,...pk(FD().items[k.slice(3)])}:k.startsWith('zd:')?FD().dr.z[+k.slice(3)]:k.startsWith('fe:')?(q=>flog(fday())[q[1]]?.[+q[2]])(k.split(':')):null};
 
 /* Blätter von unten */
 const inUse=()=>(U.v==='edit'?DB.tpl[U.ed].e:DB.cur?.ex||[]).map(x=>x.n);
@@ -257,6 +431,7 @@ const sheet=()=>{const k=U.sh;if(k===null)return'';let ti,b='';
  else if(typeof k==='number'){const x=DB.cur.ex[k],e=E(x),u=inUse(),g=e.a||e.m;ti=x.n+' tauschen';b=`<p class="dim">${e.core?'Das ist eine Kernübung. Bleibt sie 4 Wochen gleich, siehst du deinen Fortschritt besser.':'Gilt nur für heute, deine Vorlage bleibt gleich.'}</p>${list(Object.keys(DB.cat).filter(n=>!u.includes(n)&&(DB.cat[n].a||DB.cat[n].m)===g).sort((a,b)=>!!last(b)-!!last(a)))}`}
  else if(k==='verw'){ti='Training verwerfen?';b='<p>Alle abgehakten Sätze von heute gehen verloren.</p><button class="go" data-a="discard" style="margin-top:14px">Verwerfen</button>'}
  else if(k==='imp'){const d=U.imp;ti=d.plan?'Neuen Block laden?':'Backup laden?';b=`<p>${d.plan?`Ersetzt deine Vorlagen durch Block ${h(d.block?.n??'')}. Dein Verlauf bleibt erhalten.`:`Ersetzt alles auf diesem Gerät durch die Datei mit ${d.hist.length} Trainings${d.hist.length?' (letztes: '+dt(d.hist.at(-1).d)+')':''}. Hier sind aktuell ${DB.hist.length} Trainings gespeichert.`}</p><button class="go" data-a="doimp" style="margin-top:14px">Laden</button>`}
+ else if(k.startsWith('art:')){const x=DB.cur?.ex[+k.slice(4)];if(!x)return'';const a=DB.cat[x.n]?.art||art(x.n);ti='Was bedeutet das Gewicht?';b=`<p class="dim">${h(x.n)}. Das ändert nur den Hinweis, nicht deine Zahlen.</p>${Object.entries(ART).map(([q,v])=>`<button class="tp" data-a="aset" data-k="${q}"><span><b>${v[0][0].toUpperCase()+v[0].slice(1)}</b><small>${v[1]}</small></span><small>${q===a?'ausgewählt':''}</small></button>`).join('')}`}
  else if(/^(it:|frei$|zut$|zm:|zd:|fe:)/.test(k)){[ti,b]=fsheet(k);if(!ti)return''}
  else if(k.startsWith('rm:')){const x=DB.tpl[U.ed].e[+k.slice(3)];ti='Übung entfernen?';b=`<p>${h(x.n)} verschwindet aus der Vorlage. Der Verlauf bleibt.</p><button class="go" data-a="rm" data-k="${k.slice(3)}" style="margin-top:14px">Entfernen</button>`}
  else if(k.startsWith('h:')){const s=DB.hist.find(s=>s.id===k.slice(2));if(!s)return'';ti=s.t;b=`<p class="dim">${dt(s.d)}${s.dur?', '+s.dur+' min':''}</p>${s.s.map(e=>`<div class="res"><span>${h(e.n)}</span><b>${[...e.sets,...(e.z||[])].map(a=>(a[0]?f(a[0])+' × ':'')+a[1]).join(', ')}</b></div>`).join('')}${s.imp?'<p class="dim" style="margin-top:12px">Aus Motra übernommen.</p>':`<button data-a="delh" data-k="${h(s.id)}" id="dh" style="width:100%;margin-top:16px">Dieses Training löschen</button>`}`}
@@ -301,27 +476,29 @@ const A={view(k){U.v=k;if(k==='food')U.fz=0;if(k==='week')U.wo=0},start(k){k=+k;
 const fmsg=(n,w)=>{U.msg=`${n} eingetragen, ${fi(w[0])} kcal.`},used=(n,g)=>{const o=U.ft==='r'?FD().rec[n]:FD().items[n];o.n=(o.n||0)+1;if(U.ft!=='r')o.l=g},ferr=t=>{const e=$('ie');e.textContent=t;e.hidden=false;return false};
 const twice=(id,t)=>{const b=$(id);if(b.dataset.s)return true;b.dataset.s=1;b.textContent=t;return false};
 Object.assign(A,{
- fgoal(){const t=num($('gt').value),q=num($('gr').value),p=num($('gp').value);if(!(t>=1000&&t<=6000&&q>=1000&&q<=6000&&p>=30&&p<=400)){U.msg='Bitte prüf die Werte.';const s=[$('gt').value,$('gr').value,$('gp').value];setTimeout(()=>['gt','gr','gp'].forEach((i,j)=>{if($(i))$(i).value=s[j]}));return}FD().goal={t:Math.round(t),r:Math.round(q),p:Math.round(p)};U.fz=0},
+ aset(k){DB.cat[DB.cur.ex[+U.sh.slice(4)].n].art=k;U.sh=null},
+ fgoal(){const t=num($('gt').value),q=num($('gr').value),p=num($('gp').value),ff=num($('gf').value)??Math.round((q||0)*.3/45)*5;if(!(ff>=20&&ff<=300&&4*p+9*ff<=Math.min(t,q)&&t>=1000&&t<=6000&&q>=1000&&q<=6000&&p>=30&&p<=400)){U.msg='Bitte prüf die Werte. Protein und Fett müssen zusammen in die Kalorien passen.';const s=['gt','gr','gp','gf'].map(i=>$(i).value);setTimeout(()=>['gt','gr','gp','gf'].forEach((i,j)=>{if($(i))$(i).value=s[j]}));return}FD().goal={t:Math.round(t),r:Math.round(q),p:Math.round(p),f:Math.round(ff)};U.fz=0},
  fzopen(){U.fz=1;scrollTo(0,0)},fd(k){const d=plus(fday(),+k);U.fd=d>=today()?null:d},ftyp(k){(FD().log[fday()]??={m:{}}).t=+k},
- fopen(k){U.fm=k;U.ft='l';U.fq='';U.fs=null;U.v='fadd'},ftab(k){U.ft=k;U.fs=null;U.fq=''},
+ fopen(k){U.fc='Häufig';U.fm=k;U.ft='l';U.fq='';U.fs=null;U.v='fadd'},fcat(k){U.fc=k;U.fq='';U.fs=null},
+ ftab(k){U.ft=k;U.fs=null;U.fq=''},
  fsel(k){U.fs=k||null;if(k)U.fg=famt(fsrc()[k])},fadj(k){U.fg=fst(U.fg,fsrc()[U.fs].u,+k)},
  fquick(n){const g=famt(fsrc()[n]),e=fent(n,g);fw(fday(),U.fm).push(e);used(n,g);U.fs=null;fmsg(n,val(e))},
  fput(){if(!(U.fg>0)){$('fgv').focus();return false}const e=fent(U.fs,U.fg);fw(fday(),U.fm).push(e);used(U.fs,U.fg);fmsg(U.fs,val(e));U.fs=null;U.fq='';scrollTo(0,0)},
  fcopy(){const L=flog(plus(fday(),-1))[U.fm]||[];fw(fday(),U.fm).push(...L.map(e=>({...e})));U.v='food';U.msg=`${FN[U.fm]} kopiert.`},
- famg(k){U.ff=+k},famz(k){U.fz3=+k},famput(){const g=FAM[U.ff],o=g[2+U.fz3];fw(fday(),U.fm).push({n:g[0],k:o[0],p:o[1],sz:SZ[U.fz3]});U.v='food';fmsg(g[0],o)},
- xsave(){const n=$('xn').value.trim()||'Andere Mahlzeit',k=num($('xk').value),p=num($('xp').value)??0;if(!(k>0&&k<6000&&p>=0&&p<400))return ferr('Trag mindestens die Kalorien ein.');fw(fday(),U.fm).push({n,k,p});U.sh=null;U.v='food';fmsg(n,[k,p])},
- isave(o){const n=$('in').value.trim(),k=num($('ik').value),p=num($('ip').value),st=num($('is').value),I=FD().items;if(!n)return ferr('Gib einen Namen ein.');if(n!==o&&own(I,n))return ferr('Dieses Lebensmittel gibt es schon.');if(!(k>=0&&k<=950))return ferr('Prüf die Kalorien pro 100.');if(!(p>=0&&p<=100))return ferr('Prüf das Protein pro 100.');if(!(st>0&&st<5000))return ferr('Prüf die übliche Menge.');
-  const a=o&&I[o]||{n:0},x={k,p,st,u:$('iu').value,n:a.n};if(a.l&&a.st===st)x.l=a.l;if(o&&o!==n)delete I[o];I[n]=x;if(U.v==='rec'){U.zg=st;U.sh='zm:'+n}else{U.sh=null;U.ft='l';U.fq='';U.fs=n;U.fg=famt(x)}},
+ famg(k){U.ff=+k},famz(k){U.fz3=+k},famput(){const g=FAM[U.ff],o=g[2+U.fz3];fw(fday(),U.fm).push({n:g[0],k:o[0],p:o[1],kh:o[2],ft:o[3],sz:SZ[U.fz3]});U.v='food';fmsg(g[0],o)},
+ xsave(){const n=$('xn').value.trim()||'Andere Mahlzeit',k=num($('xk').value),p=num($('xp').value)??0;if(!(k>0&&k<6000&&p>=0&&p<400))return ferr('Trag mindestens die Kalorien ein.');const kh=num($('xc').value),ft=num($('xf').value);if(kh<0||kh>900||ft<0||ft>600)return ferr('Prüf Kohlenhydrate und Fett.');fw(fday(),U.fm).push({n,k,p,...(kh===null?{}:{kh}),...(ft===null?{}:{ft})});U.sh=null;U.v='food';fmsg(n,[k,p])},
+ isave(o){const n=$('in').value.trim(),k=num($('ik').value),p=num($('ip').value),st=num($('is').value),I=FD().items;if(!n)return ferr('Gib einen Namen ein.');if(n!==o&&own(I,n))return ferr('Dieses Lebensmittel gibt es schon.');if(!(k>=0&&k<=950))return ferr('Prüf die Kalorien pro 100.');if(!(p>=0&&p<=100))return ferr('Prüf das Protein pro 100.');if(!(st>0&&st<5000))return ferr('Prüf die übliche Menge.');const kh=num($('ic').value),ft=num($('if').value);if(kh<0||kh>100||ft<0||ft>100||p+(kh||0)+(ft||0)>101)return ferr('Prüf Kohlenhydrate und Fett pro 100.');
+  const a=o&&I[o]||{n:0},x={k,p,...(kh===null?{}:{kh}),...(ft===null?{}:{ft}),st,u:$('iu').value,n:a.n};if(kh!==null&&ft!==null)[...Object.values(FD().log).flatMap(d=>Object.values(d.m).flat()),...Object.values(FD().rec).flatMap(q=>q.z)].forEach(e=>{if(e.n===(o||n)&&e.g!==undefined&&e.u!=='Port.'&&(e.kh===undefined||e.ft===undefined)){e.kh=kh;e.ft=ft}});if(a.l&&a.st===st)x.l=a.l;if(o&&o!==n)delete I[o];I[n]=x;if(U.v==='rec'){U.zg=st;U.sh='zm:'+n}else{U.sh=null;U.ft='l';U.fq='';U.fs=n;U.fg=famt(x)}},
  idel(n){if(!twice('idl','Wirklich löschen? Noch einmal tippen'))return false;delete FD().items[n];U.sh=null;U.fs=null},
  eadj(k){const e=sheetE();e.g=fst(e.g,e.u,+k)},edel(){const k=U.sh;if(k.startsWith('zd:'))FD().dr.z.splice(+k.slice(3),1);else{const q=k.split(':');flog(fday())[q[1]].splice(+q[2],1)}U.sh=null},
  rnew(){FD().dr??={name:'',por:4,z:[],old:null};U.v='rec'},redit(n){if(FD().dr){U.msg='Speichere oder verwirf zuerst das angefangene Rezept.';scrollTo(0,0);return}const o=FD().rec[n];FD().dr={name:n,por:o.por,z:o.z.map(e=>({...e})),old:n};U.v='rec'},
  rback(){U.v='fadd';U.ft='r';U.fs=null;const o=FD().dr;if(o.old||!o.name.trim()&&!o.z.length)FD().dr=null},radj(k){const o=FD().dr;o.por=Math.max(1,Math.round((o.por||1)+ +k))},
- zsel(n){U.zg=famt(FD().items[n]);U.sh='zm:'+n},zput(){if(!(U.zg>0)){$('eg').focus();return false}const n=U.sh.slice(3),i=FD().items[n];FD().dr.z.push({n,g:U.zg,u:i.u,k:i.k,p:i.p});U.sh=null},
+ zsel(n){U.zg=famt(FD().items[n]);U.sh='zm:'+n},zput(){if(!(U.zg>0)){$('eg').focus();return false}const n=U.sh.slice(3),i=FD().items[n];FD().dr.z.push({n,g:U.zg,u:i.u,...pk(i)});U.sh=null},
  rsave(){const F=FD(),o=F.dr,n=o.name.trim();if(!n||!o.z.length||!(o.por>0)){U.msg=!n?'Gib dem Rezept einen Namen.':!o.z.length?'Füg mindestens eine Zutat hinzu.':'Prüf die Portionen.';scrollTo(0,0);return}if(n!==o.old&&own(F.rec,n)){U.msg='Ein Rezept mit diesem Namen gibt es schon.';scrollTo(0,0);return}const c=o.old&&F.rec[o.old]?.n||0;if(o.old)delete F.rec[o.old];F.rec[n]={por:o.por,z:o.z,n:c};F.dr=null;U.v='fadd';U.ft='r';U.fq='';U.fs=n;U.fg=1},
  rdel(){if(!twice('rdel','Wirklich? Noch einmal tippen'))return false;const o=FD().dr.old;if(o)delete FD().rec[o];FD().dr=null;U.v='fadd';U.ft='r';U.fs=null}});
 document.addEventListener('input',ev=>{const t=ev.target,v=num(t.value);if(t.id==='fq'){U.fq=t.value;$('fl').innerHTML=flist()}else if(t.id==='zq'){U.zq=t.value;$('zl').innerHTML=zlist()}
- else if(t.id==='fgv'){U.fg=v>0?v:0;$('fv').textContent=vt(val(fent(U.fs,U.fg)))}
- else if(t.id==='eg'){const e=sheetE();if(!e)return;if(v>0||U.sh.startsWith('zm:')){e.g=v>0?v:0;save()}$('ev').textContent=vt(val(e))}
+ else if(t.id==='fgv'){U.fg=v>0?v:0;const w=val(fent(U.fs,U.fg));$('fv').textContent=vt(w);$('fv2').textContent=vm(w)}
+ else if(t.id==='eg'){const e=sheetE();if(!e)return;if(v>0||U.sh.startsWith('zm:')){e.g=v>0?v:0;save()}$('ev').textContent=vt(val(e));$('ev2').textContent=vm(val(e))}
  else if(t.id==='rn'){FD().dr.name=t.value;save()}else if(t.id==='rp'){FD().dr.por=v>0?v:0;$('rv').textContent=vt(recV(FD().dr));save()}});
 document.addEventListener('click',ev=>{const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const o=U.v+U.g;if(A[b.dataset.a](b.dataset.k)===false)return;save();draw();if(o!==U.v+U.g)scrollTo(0,0)});
 document.addEventListener('change',async ev=>{const t=ev.target,c=t.dataset.c;if(t.id==='imp'){const F=t.files[0];if(!F)return;let d=null;try{d=JSON.parse(await F.text())}catch{}if(!valid(d)){U.msg='Diese Datei ist kein Backup von Fox Forge.';draw();return}if(!DB){DB=d;save();navigator.storage?.persist?.();U.v='home';draw()}else if(d.plan&&DB.cur){U.msg='Schließ zuerst das laufende Training ab.';draw()}else{U.imp=d;U.sh='imp';draw()}return}
